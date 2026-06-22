@@ -1,0 +1,23 @@
+# Données & uploads (ne pas versionner les données terrain)
+instance/geoterrain.db
+static/uploads/*
+!static/uploads/.gitkeep
+rapports_generes/*
+!rapports_generes/.gitkeep
+
+# Python
+__pycache__/
+*.pyc
+*.pyo
+.Python
+*.egg-info/
+venv/
+.venv/
+env/
+
+# IDE / OS
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db
+*.log

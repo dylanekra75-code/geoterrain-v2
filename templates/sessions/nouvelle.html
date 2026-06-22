@@ -1,0 +1,27 @@
+{% extends "base.html" %}
+{% block titre %}Nouvelle sortie — GéoTerrain{% endblock %}
+
+{% block contenu %}
+<div class="hero">
+  <h1>Nouvelle sortie d'équipe</h1>
+  <p>Tu seras le chef de cette session. Un code sera généré pour que ton équipe te rejoigne.</p>
+</div>
+
+<div class="bloc-form">
+  <div class="bloc-form-corps">
+    <form method="POST">
+      <div class="champ">
+        <label for="nom">Nom de la sortie</label>
+        <input type="text" id="nom" name="nom" placeholder="Ex. Terrain Toumodi-Bonoua" value="{{ nom or '' }}" required autofocus>
+      </div>
+      <div class="champ" style="margin-top:14px;">
+        <label for="date_sortie">Date de sortie</label>
+        <input type="date" id="date_sortie" name="date_sortie" value="{{ date_sortie or '' }}" required>
+      </div>
+      <button type="submit" class="bouton bouton-principal" style="width:100%; margin-top:18px;">Créer la sortie</button>
+    </form>
+  </div>
+</div>
+
+<a href="{{ url_for('tableau_de_bord') }}" class="bouton bouton-clair" style="width:100%; justify-content:center;">Annuler</a>
+{% endblock %}

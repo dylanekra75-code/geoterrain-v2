@@ -1,0 +1,89 @@
+{% extends "base.html" %}
+{% block titre %}{{ position.ville or "Position" }} — GéoTerrain{% endblock %}
+
+{% block contenu %}
+<div class="entete-detail">
+  <h1>📍 {{ position.ville or "Position sans nom" }}</h1>
+  {% if position.longitude or position.latitude or position.altitude %}
+  <p class="coords-detail" style="color: rgba(255,247,238,.8);">
+    {% if position.longitude %}Lng : {{ position.longitude }}{% endif %}
+    {% if position.latitude %} &nbsp;|&nbsp; Lat : {{ position.latitude }}{% endif %}
+    {% if position.altitude %} &nbsp;|&nbsp; Alt : {{ position.altitude }}{% endif %}
+  </p>
+  {% endif %}
+</div>
+
+{% if position.affleurements %}
+<div class="liste-sessions">
+  {% for aff in position.affleurements %}
+  <a href="{{ url_for('voir_affleurement', code=session_terrain.code, affleurement_id=aff.id) }}" class="carte-session">
+    <div class="infos">
+      <h3>🗻 {{ aff.nom_figure }}</h3>
+      <p>
+        {% if aff.valide %}🔒 Validé{% else %}💬 {{ aff.propositions|length }} proposition{{ "s" if aff.propositions|length != 1 else "" }}{% endif %}
+        {% if aff.roche %} &nbsp;·&nbsp; {{ aff.roche }}{% endif %}
+      </p>
+    </div>
+    <span class="statut-pill {{ 'statut-ouverte' if aff.valide else 'statut-cloturee' }}">
+      {{ "validé" if aff.valide else "en cours" }}
+    </span>
+  </a>
+  {% endfor %}
+</div>
+{% else %}
+<div class="etat-vide">
+  <div class="etat-vide-icon">🗻</div>
+  <h2>Aucun affleurement pour le moment</h2>
+  <p>{{ "Prends une photo pour créer le premier affleurement." if est_chef else "Le chef n'a pas encore ajouté de photo." }}</p>
+</div>
+{% endif %}
+
+{% if est_chef %}
+<div class="bloc-form" style="margin-top:18px;">
+  <div class="bloc-form-entete">
+    <h2>+ Nouvel affleurement</h2>
+    <p>Prends la photo — l'équipe pourra ensuite proposer ses observations.</p>
+  </div>
+  <div class="bloc-form-corps">
+    <form method="POST" action="{{ url_for('ajouter_affleurement', code=session_terrain.code, position_id=position.id) }}" enctype="multipart/form-data">
+      <div class="zone-capture">
+        <img class="apercu-photo" id="apercu-nouvelle-photo" alt="">
+        <label class="btn-camera" id="label-camera">
+          <span class="cam-icon">📷</span>
+          <span>Prendre la photo</span>
+          <input type="file" name="fichier_photo" accept="image/*" capture="environment" onchange="previewNouvellePhoto(this)" required>
+        </label>
+      </div>
+      <p style="font-size:11.5px; color:var(--ink-soft); margin-top:6px;">
+        📱 Sur téléphone, ce bouton ouvre directement l'appareil photo. Sur ordinateur, il ouvre le sélecteur de fichiers (normal, pas de caméra arrière).
+      </p>
+      <div class="champ" style="margin-top:12px;">
+        <label for="nom_figure">Nom de la figure</label>
+        <input type="text" id="nom_figure" name="nom_figure" placeholder="Ex. Affleurement de schiste — bord de route">
+      </div>
+      <button type="submit" class="bouton bouton-principal" style="width:100%; margin-top:14px;">+ Créer l'affleurement</button>
+    </form>
+  </div>
+</div>
+{% endif %}
+
+<a href="{{ url_for('voir_session', code=session_terrain.code) }}" class="bouton bouton-clair" style="width:100%; justify-content:center; margin-top:18px;">← Retour à la sortie</a>
+{% endblock %}
+
+{% block script %}
+<script>
+function previewNouvellePhoto(input) {
+  var img = document.getElementById('apercu-nouvelle-photo');
+  var label = document.getElementById('label-camera');
+  if (!input.files || !input.files[0]) return;
+  var lecteur = new FileReader();
+  lecteur.onload = function(e) {
+    img.src = e.target.result;
+    img.classList.add('visible');
+    label.classList.add('photo-prise');
+    label.querySelector('span:not(.cam-icon)').textContent = 'Reprendre la photo';
+  };
+  lecteur.readAsDataURL(input.files[0]);
+}
+</script>
+{% endblock %}

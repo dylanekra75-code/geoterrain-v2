@@ -1,0 +1,25 @@
+{% extends "base.html" %}
+{% block titre %}Rejoindre une sortie — GéoTerrain{% endblock %}
+
+{% block contenu %}
+<div class="hero">
+  <h1>Rejoindre une sortie</h1>
+  <p>Demande le code à ton chef d'équipe et entre-le ci-dessous.</p>
+</div>
+
+<div class="bloc-form">
+  <div class="bloc-form-corps">
+    <form method="POST">
+      <div class="champ">
+        <label for="code">Code de la session</label>
+        <input type="text" id="code" name="code" placeholder="Ex. GT-X7K2" value="{{ code or '' }}"
+               style="font-family: var(--f-mono); font-size:20px; text-transform:uppercase; text-align:center; letter-spacing:.1em;"
+               required autofocus>
+      </div>
+      <button type="submit" class="bouton bouton-principal" style="width:100%; margin-top:18px;">Rejoindre</button>
+    </form>
+  </div>
+</div>
+
+<a href="{{ url_for('tableau_de_bord') }}" class="bouton bouton-clair" style="width:100%; justify-content:center;">Annuler</a>
+{% endblock %}

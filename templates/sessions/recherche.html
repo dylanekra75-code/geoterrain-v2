@@ -1,0 +1,60 @@
+{% extends "base.html" %}
+{% block titre %}Rechercher — GéoTerrain{% endblock %}
+
+{% block contenu %}
+<div class="hero">
+  <h1>🔍 Rechercher une sortie</h1>
+  <p>Par ville, roche observée, ou intervalle de dates.</p>
+</div>
+
+<div class="bloc-form" style="margin-bottom:18px;">
+  <div class="bloc-form-corps">
+    <form method="GET" action="{{ url_for('recherche') }}">
+      <div class="champ">
+        <label for="ville">Ville / village</label>
+        <input type="text" id="ville" name="ville" placeholder="Ex. Toumodi" value="{{ ville }}">
+      </div>
+      <div class="champ" style="margin-top:12px;">
+        <label for="roche">Roche observée</label>
+        <input type="text" id="roche" name="roche" placeholder="Ex. Schiste" value="{{ roche }}">
+      </div>
+      <div class="grille-2" style="margin-top:12px;">
+        <div class="champ">
+          <label for="date_debut">Du</label>
+          <input type="date" id="date_debut" name="date_debut" value="{{ date_debut }}">
+        </div>
+        <div class="champ">
+          <label for="date_fin">Au</label>
+          <input type="date" id="date_fin" name="date_fin" value="{{ date_fin }}">
+        </div>
+      </div>
+      <button type="submit" class="bouton bouton-principal" style="width:100%; margin-top:14px;">🔍 Rechercher</button>
+    </form>
+  </div>
+</div>
+
+{% if a_cherche %}
+  {% if resultats %}
+  <div class="section-titre-v2">{{ resultats|length }} résultat{{ "s" if resultats|length != 1 else "" }}</div>
+  <div class="liste-sessions">
+    {% for s in resultats %}
+    <a href="{{ url_for('voir_session', code=s.code) }}" class="carte-session">
+      <div class="infos">
+        <h3>{{ s.nom }}</h3>
+        <p>{{ s.date_sortie }} &nbsp;·&nbsp; {{ s.code }} &nbsp;·&nbsp; {{ "Chef" if s.chef_id == current_user.id else "Membre" }}</p>
+      </div>
+      <span style="color:var(--ink-soft); font-size:18px;">›</span>
+    </a>
+    {% endfor %}
+  </div>
+  {% else %}
+  <div class="etat-vide">
+    <div class="etat-vide-icon">🔍</div>
+    <h2>Aucun résultat</h2>
+    <p>Aucune sortie ne correspond à ces critères. Essaie d'élargir ta recherche.</p>
+  </div>
+  {% endif %}
+{% endif %}
+
+<a href="{{ url_for('tableau_de_bord') }}" class="bouton bouton-clair" style="width:100%; justify-content:center; margin-top:18px;">← Retour</a>
+{% endblock %}

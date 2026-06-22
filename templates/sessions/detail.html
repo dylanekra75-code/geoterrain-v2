@@ -1,0 +1,205 @@
+{% extends "base.html" %}
+{% block titre %}{{ session_terrain.nom }} — GéoTerrain{% endblock %}
+
+{% block contenu %}
+<div class="entete-detail">
+  <h1>{{ session_terrain.nom }}</h1>
+  <div class="lieu">{{ session_terrain.date_sortie }}</div>
+</div>
+
+<div class="bandeau-role">
+  <span class="badge-role {{ 'badge-chef' if est_chef else 'badge-membre' }}">
+    {{ "👑 Chef d'équipe" if est_chef else "🧑‍🤝‍🧑 Membre" }}
+  </span>
+  <span class="statut-pill {{ 'statut-ouverte' if session_terrain.statut == 'ouverte' else 'statut-cloturee' }}">
+    {{ session_terrain.statut }}
+  </span>
+</div>
+
+{% if est_chef %}
+<div class="code-session">
+  <div>
+    <div class="label">Code pour ton équipe</div>
+    <div class="valeur">{{ session_terrain.code }}</div>
+  </div>
+  <button type="button" class="bouton bouton-clair bouton-petit" onclick="copierCode()">📋 Copier</button>
+</div>
+
+<div style="display:flex; gap:10px; margin-bottom:18px;">
+  <a href="{{ url_for('exporter_session_word', code=session_terrain.code) }}" class="bouton bouton-accent" style="flex:1; justify-content:center;">📄 Word</a>
+  <a href="{{ url_for('exporter_session_excel', code=session_terrain.code) }}" class="bouton bouton-clair" style="flex:1; justify-content:center;">📊 Excel</a>
+</div>
+{% set ns = namespace(total=0, valides=0) %}
+{% for pos in session_terrain.positions %}
+  {% for aff in pos.affleurements %}
+    {% set ns.total = ns.total + 1 %}
+    {% if aff.valide %}{% set ns.valides = ns.valides + 1 %}{% endif %}
+  {% endfor %}
+{% endfor %}
+{% if ns.total > 0 %}
+<p style="font-size:12.5px; color:rgba(255,247,238,.85); margin:-8px 0 18px;">
+  {{ ns.valides }}/{{ ns.total }} affleurement{{ "s" if ns.total != 1 else "" }} validé{{ "s" if ns.total != 1 else "" }}
+  {% if ns.valides < ns.total %} — les autres seront exclus du rapport tant qu'ils ne sont pas validés{% endif %}
+</p>
+{% endif %}
+{% endif %}
+
+<div class="section-titre-v2" id="resume">📝 Résumé & conclusion</div>
+{% if est_chef %}
+<div class="bloc-form" style="margin-bottom:18px;">
+  <div class="bloc-form-corps">
+    <form method="POST" action="{{ url_for('modifier_resume', code=session_terrain.code) }}">
+      <div class="champ">
+        <label for="resume_activites">Résumé des activités journalières</label>
+        <textarea id="resume_activites" name="resume_activites" rows="3" placeholder="Ex. Départ 7h30, visite de plusieurs villages, relevé géologique du secteur...">{{ session_terrain.resume_activites }}</textarea>
+      </div>
+      <div class="champ" style="margin-top:12px;">
+        <label for="commentaire_final">Commentaire final — conclusion (après discussion avec l'équipe)</label>
+        <textarea id="commentaire_final" name="commentaire_final" rows="4" placeholder="Ex. L'ensemble des observations de la journée suggère...">{{ session_terrain.commentaire_final }}</textarea>
+      </div>
+      <button type="submit" class="bouton bouton-principal" style="width:100%; margin-top:12px;">💾 Enregistrer</button>
+    </form>
+  </div>
+</div>
+{% else %}
+<div class="section-detail" style="margin-bottom:18px;">
+  <p style="font-weight:600; font-size:13px; margin-bottom:4px;">Résumé des activités</p>
+  <p class="texte-commentaire {{ '' if session_terrain.resume_activites else 'vide' }}" style="margin-bottom:14px;">{{ session_terrain.resume_activites or "Pas encore renseigné par le chef." }}</p>
+  <p style="font-weight:600; font-size:13px; margin-bottom:4px;">Conclusion</p>
+  <p class="texte-commentaire {{ '' if session_terrain.commentaire_final else 'vide' }}">{{ session_terrain.commentaire_final or "Pas encore renseignée par le chef." }}</p>
+</div>
+{% endif %}
+
+<div class="section-titre-v2">Équipe ({{ session_terrain.participations|length }})</div>
+<div class="liste-membres">
+  {% for p in session_terrain.participations %}
+  <div class="puce-membre {{ 'est-chef' if p.utilisateur_id == session_terrain.chef_id else '' }}">
+    <span class="avatar-mini" style="background:{{ couleur_utilisateur(p.utilisateur_id) }};">{{ p.utilisateur.nom[0]|upper }}</span>
+    <span>{{ p.utilisateur.nom.split(' ')[0] }}{{ " 👑" if p.utilisateur_id == session_terrain.chef_id else "" }}</span>
+  </div>
+  {% endfor %}
+</div>
+
+<div class="section-titre-v2">Positions visitées</div>
+
+{% if session_terrain.positions %}
+<div class="liste-sessions">
+  {% for pos in session_terrain.positions %}
+  <a href="{{ url_for('voir_position', code=session_terrain.code, position_id=pos.id) }}" class="carte-session">
+    <div class="infos">
+      <h3>📍 {{ pos.ville or "Position " + loop.index|string }}</h3>
+      <p>{{ pos.affleurements|length }} affleurement{{ "s" if pos.affleurements|length != 1 else "" }}</p>
+      {% if pos.longitude or pos.latitude or pos.altitude %}
+      <p class="coords-detail" style="margin:4px 0 0;">
+        {% if pos.longitude %}Lng : {{ pos.longitude }}{% endif %}
+        {% if pos.latitude %} &nbsp;|&nbsp; Lat : {{ pos.latitude }}{% endif %}
+        {% if pos.altitude %} &nbsp;|&nbsp; Alt : {{ pos.altitude }}{% endif %}
+      </p>
+      {% endif %}
+    </div>
+    <span style="color:var(--ink-soft); font-size:18px;">›</span>
+  </a>
+  {% endfor %}
+</div>
+{% else %}
+<div class="etat-vide">
+  <div class="etat-vide-icon">📍</div>
+  <h2>Aucune position pour le moment</h2>
+  <p>{{ "Ajoute la première position visitée." if est_chef else "Le chef n'a pas encore ajouté de position." }}</p>
+</div>
+{% endif %}
+
+{% if est_chef %}
+<form method="POST" action="{{ url_for('ajouter_position', code=session_terrain.code) }}" id="form-position" style="margin-top:14px;">
+  <div class="champ">
+    <label for="ville">Nouvelle position — ville / village</label>
+    <input type="text" id="ville" name="ville" placeholder="Ex. Toumodi" required>
+  </div>
+
+  <button type="button" id="btn-gps" class="btn-camera" style="margin-top:12px; background: linear-gradient(135deg, var(--strata-4), #313840);">
+    <span class="cam-icon">📍</span>
+    <span>Utiliser ma position GPS</span>
+  </button>
+  <p id="gps-statut" style="font-size:12px; color:var(--ink-soft); margin-top:6px; display:none;"></p>
+
+  <div class="titre-subsection" style="margin-top:16px;">Coordonnées (automatique ou manuel)</div>
+  <div class="grille-3">
+    <div class="champ champ-coordonnees">
+      <label>Longitude</label>
+      <input type="text" id="longitude" name="longitude" placeholder="-4.27">
+    </div>
+    <div class="champ champ-coordonnees">
+      <label>Latitude</label>
+      <input type="text" id="latitude" name="latitude" placeholder="6.55">
+    </div>
+    <div class="champ champ-coordonnees">
+      <label>Altitude</label>
+      <input type="text" id="altitude" name="altitude" placeholder="145 m">
+    </div>
+  </div>
+
+  <button type="submit" class="bouton bouton-principal" style="width:100%; margin-top:14px;">+ Ajouter cette position</button>
+</form>
+{% endif %}
+
+<a href="{{ url_for('tableau_de_bord') }}" class="bouton bouton-clair" style="width:100%; justify-content:center; margin-top:18px;">← Retour</a>
+{% endblock %}
+
+{% block script %}
+{% if est_chef %}
+<script>
+function copierCode() {
+  navigator.clipboard.writeText("{{ session_terrain.code }}").then(function() {
+    alert("Code copié : {{ session_terrain.code }}");
+  });
+}
+
+document.addEventListener("DOMContentLoaded", function() {
+  var btnGps = document.getElementById("btn-gps");
+  var statut = document.getElementById("gps-statut");
+  if (!btnGps) return;
+
+  btnGps.addEventListener("click", function() {
+    if (!navigator.geolocation) {
+      statut.style.display = "block";
+      statut.textContent = "⚠️ La géolocalisation n'est pas disponible sur cet appareil. Entre les coordonnées manuellement.";
+      return;
+    }
+
+    statut.style.display = "block";
+    statut.textContent = "📡 Recherche de la position GPS...";
+    btnGps.disabled = true;
+
+    navigator.geolocation.getCurrentPosition(
+      function(position) {
+        var lat = position.coords.latitude.toFixed(6);
+        var lng = position.coords.longitude.toFixed(6);
+        var alt = position.coords.altitude;
+
+        document.getElementById("latitude").value = lat;
+        document.getElementById("longitude").value = lng;
+        if (alt !== null && alt !== undefined) {
+          document.getElementById("altitude").value = Math.round(alt) + " m";
+        }
+
+        var precision = Math.round(position.coords.accuracy);
+        statut.textContent = "✅ Position trouvée (précision ±" + precision + " m). Tu peux corriger à la main si besoin.";
+        btnGps.disabled = false;
+        btnGps.classList.add("photo-prise");
+      },
+      function(erreur) {
+        var messages = {
+          1: "⚠️ Autorisation refusée. Active la localisation dans les réglages, ou entre les coordonnées à la main.",
+          2: "⚠️ Position indisponible (pas de signal GPS). Entre les coordonnées manuellement.",
+          3: "⚠️ Délai dépassé. Réessaie ou entre les coordonnées manuellement."
+        };
+        statut.textContent = messages[erreur.code] || "⚠️ Erreur GPS. Entre les coordonnées manuellement.";
+        btnGps.disabled = false;
+      },
+      { enableHighAccuracy: true, timeout: 15000, maximumAge: 0 }
+    );
+  });
+});
+</script>
+{% endif %}
+{% endblock %}

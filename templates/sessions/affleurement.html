@@ -1,0 +1,346 @@
+{% extends "base.html" %}
+{% block titre %}{{ affleurement.nom_figure }} — GéoTerrain{% endblock %}
+
+{% block contenu %}
+<div class="entete-detail">
+  <h1 style="font-size:24px;">🗻 {{ affleurement.nom_figure }}</h1>
+  <div class="lieu">{{ position.ville or "Position" }}</div>
+</div>
+
+{% if affleurement.filename %}
+<div class="section-detail" style="padding:0; overflow:hidden;">
+  <img src="{{ url_for('static', filename='uploads/' + session_terrain.id|string + '/' + affleurement.filename) }}"
+       alt="{{ affleurement.nom_figure }}" style="width:100%; display:block;">
+</div>
+{% endif %}
+
+{% if affleurement.croquis_filename %}
+<div class="section-detail">
+  <h2>✏️ Croquis de terrain</h2>
+  <div class="croquis-existant">
+    <img src="{{ url_for('static', filename='uploads/' + session_terrain.id|string + '/' + affleurement.croquis_filename) }}" alt="Croquis de terrain">
+  </div>
+</div>
+{% endif %}
+
+{% if est_chef and not affleurement.valide %}
+<div class="croquis-bloc">
+  <button type="button" id="croquis-toggle" class="bloc-form-entete" style="padding:16px; width:100%; text-align:left; background:none; border:none; cursor:pointer; display:flex; justify-content:space-between; align-items:center;">
+    <span>
+      <h2 style="font-size:16px; margin:0;">{{ "✏️ Modifier le croquis" if affleurement.croquis_filename else "✏️ Ajouter un croquis de terrain" }}</h2>
+      <p style="font-size:12px; color:var(--ink-soft); margin-top:4px;">Profil, faille, coupe — motifs géologiques.</p>
+    </span>
+    <span id="croquis-chevron" style="font-size:18px; color:var(--ink-soft);">▾</span>
+  </button>
+
+  <div id="croquis-contenu" style="display:none;">
+  <div class="croquis-toolbar-row">
+    <span class="croquis-toolbar-label">Outils</span>
+    <button type="button" class="croquis-btn croquis-outil-tool" data-tool="crayon">✏️ Crayon</button>
+    <button type="button" class="croquis-btn croquis-outil-tool" data-tool="rect">▭ Rectangle</button>
+    <button type="button" class="croquis-btn croquis-outil-tool" data-tool="ligne">／ Ligne</button>
+    <button type="button" class="croquis-btn croquis-outil-tool" data-tool="fleche">➔ Flèche</button>
+    <button type="button" class="croquis-btn croquis-outil-tool" data-tool="texte">🔤 Texte</button>
+  </div>
+
+  <div class="croquis-toolbar-row" id="croquis-panneau-motif" style="display:none;">
+    <span class="croquis-toolbar-label">Motif de remplissage</span>
+    <button type="button" class="croquis-btn croquis-outil-motif" data-motif="granite">Granite</button>
+    <button type="button" class="croquis-btn croquis-outil-motif" data-motif="schiste">Schiste</button>
+    <button type="button" class="croquis-btn croquis-outil-motif" data-motif="calcaire">Calcaire</button>
+    <button type="button" class="croquis-btn croquis-outil-motif" data-motif="gres">Grès</button>
+    <button type="button" class="croquis-btn croquis-outil-motif" data-motif="basalte">Basalte</button>
+    <button type="button" class="croquis-btn croquis-outil-motif" data-motif="quartzite">Quartzite</button>
+    <button type="button" class="croquis-btn croquis-outil-motif" data-motif="gneiss">Gneiss</button>
+    <button type="button" class="croquis-btn croquis-outil-motif" data-motif="alluvions">Alluvions</button>
+  </div>
+
+  <div class="croquis-toolbar-row">
+    <span class="croquis-toolbar-label">Couleur &amp; épaisseur</span>
+    <div class="croquis-couleur" data-couleur="#1a1a1a" style="background:#1a1a1a;"></div>
+    <div class="croquis-couleur" data-couleur="#E8590C" style="background:#E8590C;"></div>
+    <div class="croquis-couleur" data-couleur="#185FA5" style="background:#185FA5;"></div>
+    <div class="croquis-couleur" data-couleur="#3B6D11" style="background:#3B6D11;"></div>
+    <div class="croquis-couleur" data-couleur="#A32D2D" style="background:#A32D2D;"></div>
+    <div style="margin-left:auto; display:flex; align-items:center; gap:6px;">
+      <input type="range" id="croquis-epaisseur" min="1" max="8" value="2" style="width:70px;">
+      <span id="croquis-epaisseur-label" style="font-size:12px; font-weight:600;">2</span>
+    </div>
+  </div>
+
+  <div class="croquis-canvas-wrap">
+    <canvas id="croquis-canvas" data-save-url="{{ url_for('enregistrer_croquis', code=session_terrain.code, affleurement_id=affleurement.id) }}"></canvas>
+  </div>
+
+  <div class="croquis-toolbar-row">
+    <button type="button" class="croquis-btn croquis-stamp" data-stamp="Faille">+ Faille</button>
+    <button type="button" class="croquis-btn croquis-stamp" data-stamp="N →">+ Nord</button>
+    <button type="button" class="croquis-btn croquis-stamp" data-stamp="Contact">+ Contact</button>
+    <button type="button" class="croquis-btn croquis-stamp" data-stamp="F1">+ F1</button>
+  </div>
+
+  <div class="croquis-actions">
+    <button type="button" id="croquis-undo" class="bouton bouton-clair bouton-petit" style="flex:1;">↩ Annuler</button>
+    <button type="button" id="croquis-clear" class="bouton bouton-clair bouton-petit" style="flex:1;">🗑 Effacer</button>
+    <button type="button" id="croquis-save" class="bouton bouton-principal" style="flex:2;">💾 Enregistrer le croquis</button>
+  </div>
+  <p id="croquis-statut" class="croquis-statut"></p>
+  </div>
+</div>
+{% endif %}
+
+{% if affleurement.valide %}
+<div class="section-detail">
+  <h2>🔒 Observations validées</h2>
+  <p style="font-size:13px; color:var(--ink-soft); margin:-8px 0 14px;">
+    Validé par {{ affleurement.valide_par.nom if affleurement.valide_par else "le chef" }}
+  </p>
+
+  <div class="table-wrap">
+    <table class="table-rapport">
+      <thead><tr><th>Roche</th><th>Minéraux</th></tr></thead>
+      <tbody><tr><td>{{ affleurement.roche or "—" }}</td><td>{{ affleurement.mineraux or "—" }}</td></tr></tbody>
+    </table>
+  </div>
+
+  {% if affleurement.failles %}
+  <div class="table-wrap" style="margin-top:10px;">
+    <table class="table-rapport">
+      <thead><tr><th>Faille</th><th>Direction</th><th>Pendage</th></tr></thead>
+      <tbody>
+        {% for fl in affleurement.failles %}
+        <tr><td>{{ fl.nom or "—" }}</td><td>{{ fl.direction or "—" }}</td><td>{{ fl.pendage or "—" }}</td></tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+  {% endif %}
+
+  {% if affleurement.commentaire %}
+  <p class="label-commentaire" style="margin-top:14px;">Commentaire — datation, relations structurales</p>
+  <p class="texte-commentaire">{{ affleurement.commentaire }}</p>
+  {% endif %}
+
+  {% if est_chef %}
+  <form method="POST" action="{{ url_for('devalider_affleurement', code=session_terrain.code, affleurement_id=affleurement.id) }}" style="margin-top:16px;">
+    <button type="submit" class="bouton bouton-clair" style="width:100%;">🔓 Rouvrir pour modification</button>
+  </form>
+  {% endif %}
+</div>
+
+{% else %}
+  {# ===== AFFLEUREMENT PAS ENCORE VALIDÉ ===== #}
+
+  {% if est_chef %}
+  <div class="section-detail">
+    <h2>💬 Propositions de l'équipe ({{ affleurement.propositions|length }})</h2>
+    {% if affleurement.propositions %}
+    <div style="display:flex; flex-direction:column; gap:10px;">
+      {% for prop in affleurement.propositions %}
+      <div class="bloc-faille">
+        <div class="bloc-faille-entete">
+          <span class="numero-faille">{{ prop.utilisateur.nom }}</span>
+          <span style="font-size:11px; color:var(--ink-soft);">{{ prop.cree_le.strftime('%H:%M') }}</span>
+        </div>
+        <p style="font-size:13.5px; line-height:1.5;">
+          <strong>Roche :</strong> {{ prop.roche or "—" }}<br>
+          <strong>Minéraux :</strong> {{ prop.mineraux or "—" }}
+          {% if prop.faille_nom or prop.faille_direction or prop.faille_pendage %}
+          <br><strong>Faille :</strong> {{ prop.faille_nom or "—" }} / {{ prop.faille_direction or "—" }} / {{ prop.faille_pendage or "—" }}
+          {% endif %}
+          {% if prop.commentaire %}<br><em>"{{ prop.commentaire }}"</em>{% endif %}
+        </p>
+        <button type="button" class="bouton bouton-clair bouton-petit"
+                onclick="utiliserProposition('{{ prop.roche|e }}', '{{ prop.mineraux|e }}', '{{ prop.faille_nom|e }}', '{{ prop.faille_direction|e }}', '{{ prop.faille_pendage|e }}')"
+                style="margin-top:8px;">↳ Utiliser cette proposition</button>
+      </div>
+      {% endfor %}
+    </div>
+    {% else %}
+    <p style="font-size:13.5px; color:var(--ink-soft);">Aucune proposition envoyée pour l'instant.</p>
+    {% endif %}
+  </div>
+
+  <div class="bloc-form">
+    <div class="bloc-form-entete">
+      <h2>✅ Décision finale (chef)</h2>
+      <p>Choisis ou combine les propositions, puis valide pour verrouiller.</p>
+    </div>
+    <div class="bloc-form-corps">
+      <form method="POST" action="{{ url_for('valider_affleurement', code=session_terrain.code, affleurement_id=affleurement.id) }}" id="form-validation">
+        <div class="champ">
+          <label>Nom de la figure</label>
+          <input type="text" name="nom_figure" value="{{ affleurement.nom_figure }}">
+        </div>
+        <div class="grille-2" style="margin-top:10px;">
+          <div class="champ">
+            <label>Roche</label>
+            <input type="text" name="roche" id="champ-roche" placeholder="Ex. Schiste" value="{{ affleurement.roche }}">
+          </div>
+          <div class="champ">
+            <label>Minéraux</label>
+            <input type="text" name="mineraux" id="champ-mineraux" placeholder="Ex. Quartz, mica" value="{{ affleurement.mineraux }}">
+          </div>
+        </div>
+
+        <div class="titre-subsection" style="margin-top:16px;">Données structurales</div>
+        <div id="liste-failles-validation"></div>
+        <button type="button" class="bouton bouton-clair bouton-petit" onclick="ajouterFailleValidation()" style="margin-top:8px;">+ Ajouter une faille</button>
+
+        <div class="champ" style="margin-top:16px;">
+          <label>Commentaire sur cet affleurement (datation, relations structurales...)</label>
+          <textarea name="commentaire" rows="3" placeholder="Ex. Cette faille recoupe la précédente, ce qui suggère un événement tectonique postérieur...">{{ affleurement.commentaire }}</textarea>
+        </div>
+
+        <button type="submit" class="bouton bouton-principal" style="width:100%; margin-top:18px;">✅ Valider et verrouiller</button>
+      </form>
+    </div>
+  </div>
+  {% else %}
+  <div class="bloc-form">
+    <div class="bloc-form-entete">
+      <h2>{{ "✏️ Modifier ma proposition" if ma_proposition else "💬 Proposer mes observations" }}</h2>
+      <p>Le chef verra ta proposition et validera la version finale.</p>
+    </div>
+    <div class="bloc-form-corps">
+      <form method="POST" action="{{ url_for('proposer_observation', code=session_terrain.code, affleurement_id=affleurement.id) }}">
+        <div class="grille-2">
+          <div class="champ">
+            <label>Roche</label>
+            <input type="text" name="roche" placeholder="Ex. Schiste" value="{{ ma_proposition.roche if ma_proposition else '' }}">
+          </div>
+          <div class="champ">
+            <label>Minéraux</label>
+            <input type="text" name="mineraux" placeholder="Ex. Quartz, mica" value="{{ ma_proposition.mineraux if ma_proposition else '' }}">
+          </div>
+        </div>
+        <div class="titre-subsection" style="margin-top:16px;">Faille observée (optionnel)</div>
+        <div class="grille-3">
+          <div class="champ">
+            <label>Nom</label>
+            <input type="text" name="faille_nom" value="{{ ma_proposition.faille_nom if ma_proposition else '' }}">
+          </div>
+          <div class="champ">
+            <label>Direction</label>
+            <input type="text" name="faille_direction" id="faille-direction-membre" placeholder="N070°" value="{{ ma_proposition.faille_direction if ma_proposition else '' }}">
+            <button type="button" class="bouton-boussole" onclick="activerBoussole('faille-direction-membre', 'boussole-statut-membre')">🧭 Utiliser la boussole</button>
+          </div>
+          <div class="champ">
+            <label>Pendage</label>
+            <input type="text" name="faille_pendage" placeholder="45° SE" value="{{ ma_proposition.faille_pendage if ma_proposition else '' }}">
+          </div>
+        </div>
+        <div class="champ" style="margin-top:14px;">
+          <label>Commentaire (optionnel)</label>
+          <textarea name="commentaire" rows="2" placeholder="Ex. La présence de grenat indique...">{{ ma_proposition.commentaire if ma_proposition else '' }}</textarea>
+        </div>
+        <p id="boussole-statut-membre" style="font-size:12px; color:var(--ink-soft); margin-top:8px; display:none;"></p>
+        <button type="submit" class="bouton bouton-principal" style="width:100%; margin-top:14px;">
+          {{ "Mettre à jour ma proposition" if ma_proposition else "📤 Envoyer ma proposition" }}
+        </button>
+      </form>
+      {% if ma_proposition %}
+      <p style="font-size:12.5px; color:var(--ink-soft); margin-top:10px; text-align:center;">⏳ En attente de validation par le chef</p>
+      {% endif %}
+    </div>
+  </div>
+  {% endif %}
+{% endif %}
+
+{# ===== DISCUSSION — visible par tous, toujours ===== #}
+<div class="section-detail" id="discussion">
+  <h2>💬 Discussion sur cet affleurement</h2>
+  <div id="discussion-liste"
+       data-derniere-id="{{ affleurement.messages[-1].id if affleurement.messages else 0 }}"
+       data-messages-url="{{ url_for('messages_json', code=session_terrain.code, affleurement_id=affleurement.id) }}"
+       style="display:flex; flex-direction:column; gap:12px; max-height:360px; overflow-y:auto; margin-bottom:14px;">
+    {% for msg in affleurement.messages %}
+    <div class="bulle-ligne {{ 'bulle-ligne-moi' if msg.utilisateur_id == current_user.id else '' }}" data-id="{{ msg.id }}">
+      {% if msg.utilisateur_id != current_user.id %}
+      <span class="bulle-avatar" style="background:{{ couleur_utilisateur(msg.utilisateur_id) }};">{{ msg.utilisateur.nom[0]|upper }}</span>
+      {% endif %}
+      <div>
+        <div class="bulle-nom">
+          {{ msg.utilisateur.nom.split(' ')[0] }}{{ " 👑" if msg.utilisateur_id == session_terrain.chef_id else "" }}
+          · {{ msg.cree_le.strftime('%H:%M') }}
+        </div>
+        <div class="bulle-texte" style="background:{{ couleur_utilisateur(msg.utilisateur_id) }};">{{ msg.texte }}</div>
+      </div>
+    </div>
+    {% else %}
+    <p id="discussion-vide" style="font-size:13px; color:var(--ink-soft);">Aucun message pour l'instant — lance la discussion.</p>
+    {% endfor %}
+  </div>
+  <form id="form-discussion" method="POST" action="{{ url_for('envoyer_message', code=session_terrain.code, affleurement_id=affleurement.id) }}" style="display:flex; gap:8px;">
+    <input type="text" id="champ-message" name="texte" placeholder="Écrire un message..." required style="flex:1; padding:11px 14px; border-radius:999px; border:1.5px solid rgba(43,30,18,.14); font-size:15px;">
+    <button type="submit" id="bouton-envoyer-message" class="bouton bouton-principal" style="border-radius:999px; padding:11px 18px;">➤</button>
+  </form>
+</div>
+
+<a href="{{ url_for('voir_position', code=session_terrain.code, position_id=position.id) }}" class="bouton bouton-clair" style="width:100%; justify-content:center;">← Retour à la position</a>
+{% endblock %}
+
+{% block script %}
+<script src="{{ url_for('static', filename='js/boussole.js') }}"></script>
+<script src="{{ url_for('static', filename='js/chat.js') }}" data-mon-id="{{ current_user.id }}" data-mon-nom="{{ current_user.nom.split(' ')[0] }}"></script>
+{% if est_chef and not affleurement.valide %}
+<script src="{{ url_for('static', filename='js/croquis.js') }}"></script>
+<script>
+document.addEventListener("DOMContentLoaded", function() {
+  var toggle = document.getElementById("croquis-toggle");
+  var contenu = document.getElementById("croquis-contenu");
+  var chevron = document.getElementById("croquis-chevron");
+  if (toggle) {
+    toggle.addEventListener("click", function() {
+      var ouvert = contenu.style.display !== "none";
+      contenu.style.display = ouvert ? "none" : "block";
+      chevron.textContent = ouvert ? "▾" : "▴";
+    });
+  }
+
+  // Pré-remplit les failles déjà enregistrées (cas d'un affleurement rouvert pour modification)
+  {% for fl in affleurement.failles %}
+  ajouterFailleValidation({{ fl.nom|tojson }}, {{ fl.direction|tojson }}, {{ fl.pendage|tojson }});
+  {% endfor %}
+});
+
+var compteurFaillesValidation = 0;
+
+function ajouterFailleValidation(nom, direction, pendage) {
+  var liste = document.getElementById('liste-failles-validation');
+  var i = compteurFaillesValidation;
+  var idDirection = 'faille-direction-chef-' + i;
+  var idStatut = 'boussole-statut-chef-' + i;
+  var div = document.createElement('div');
+  div.className = 'bloc-faille';
+  div.innerHTML =
+    '<div class="bloc-faille-entete">' +
+      '<span class="numero-faille">Faille ' + (i + 1) + '</span>' +
+      '<button type="button" class="bouton-supprimer-mini" onclick="this.closest(\'.bloc-faille\').remove()">✕</button>' +
+    '</div>' +
+    '<div class="grille-3">' +
+      '<div class="champ"><label>Nom</label><input type="text" name="faille_nom_' + i + '" value="' + (nom || '') + '"></div>' +
+      '<div class="champ"><label>Direction</label><input type="text" name="faille_direction_' + i + '" id="' + idDirection + '" placeholder="N070°" value="' + (direction || '') + '"></div>' +
+      '<div class="champ"><label>Pendage</label><input type="text" name="faille_pendage_' + i + '" placeholder="45° SE" value="' + (pendage || '') + '"></div>' +
+    '</div>' +
+    '<button type="button" class="bouton-boussole" onclick="activerBoussole(\'' + idDirection + '\', \'' + idStatut + '\')">🧭 Utiliser la boussole</button>' +
+    '<p id="' + idStatut + '" style="font-size:11.5px; color:var(--ink-soft); margin-top:6px; display:none;"></p>';
+  liste.appendChild(div);
+  compteurFaillesValidation++;
+}
+
+function remplirDepuisProposition(roche, mineraux) {
+  document.getElementById('champ-roche').value = roche;
+  document.getElementById('champ-mineraux').value = mineraux;
+}
+
+function utiliserProposition(roche, mineraux, failleNom, failleDirection, faillePendage) {
+  document.getElementById('champ-roche').value = roche;
+  document.getElementById('champ-mineraux').value = mineraux;
+  if (failleNom || failleDirection || faillePendage) {
+    ajouterFailleValidation(failleNom, failleDirection, faillePendage);
+  }
+}
+</script>
+{% endif %}
+{% endblock %}

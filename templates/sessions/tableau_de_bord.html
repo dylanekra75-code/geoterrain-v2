@@ -1,0 +1,56 @@
+{% extends "base.html" %}
+{% block titre %}Tableau de bord — GéoTerrain{% endblock %}
+
+{% block contenu %}
+<div class="hero">
+  <h1>Salut {{ current_user.nom.split(' ')[0] }} 👋</h1>
+  <p>Crée une nouvelle sortie d'équipe ou rejoins une session avec un code.</p>
+</div>
+
+<div style="display:flex; gap:10px; margin-bottom:12px;">
+  <a href="{{ url_for('nouvelle_session') }}" class="bouton bouton-principal" style="flex:1; justify-content:center;">＋ Créer une sortie</a>
+  <a href="{{ url_for('rejoindre_session') }}" class="bouton bouton-clair" style="flex:1; justify-content:center;">🔑 Rejoindre</a>
+</div>
+<div style="display:flex; gap:10px; margin-bottom:24px;">
+  <a href="{{ url_for('statistiques') }}" class="bouton bouton-clair" style="flex:1; justify-content:center;">📊 Statistiques</a>
+  <a href="{{ url_for('recherche') }}" class="bouton bouton-clair" style="flex:1; justify-content:center;">🔍 Rechercher</a>
+</div>
+
+{% if sessions_chef %}
+<div class="section-titre-v2">👑 Mes sorties (chef d'équipe)</div>
+<div class="liste-sessions">
+  {% for s in sessions_chef %}
+  <a href="{{ url_for('voir_session', code=s.code) }}" class="carte-session">
+    <div class="infos">
+      <h3>{{ s.nom }}</h3>
+      <p>{{ s.date_sortie }} &nbsp;·&nbsp; {{ s.participations|length }} participant{{ "s" if s.participations|length != 1 else "" }} &nbsp;·&nbsp; {{ s.code }}</p>
+    </div>
+    <span class="statut-pill {{ 'statut-ouverte' if s.statut == 'ouverte' else 'statut-cloturee' }}">{{ s.statut }}</span>
+  </a>
+  {% endfor %}
+</div>
+{% endif %}
+
+{% if sessions_membre %}
+<div class="section-titre-v2">🧑‍🤝‍🧑 Sorties rejointes</div>
+<div class="liste-sessions">
+  {% for s in sessions_membre %}
+  <a href="{{ url_for('voir_session', code=s.code) }}" class="carte-session">
+    <div class="infos">
+      <h3>{{ s.nom }}</h3>
+      <p>{{ s.date_sortie }} &nbsp;·&nbsp; Chef : {{ s.chef.nom }} &nbsp;·&nbsp; {{ s.code }}</p>
+    </div>
+    <span class="statut-pill {{ 'statut-ouverte' if s.statut == 'ouverte' else 'statut-cloturee' }}">{{ s.statut }}</span>
+  </a>
+  {% endfor %}
+</div>
+{% endif %}
+
+{% if not sessions_chef and not sessions_membre %}
+<div class="etat-vide">
+  <div class="etat-vide-icon">🗺️</div>
+  <h2>Aucune sortie pour le moment</h2>
+  <p>Crée ta première sortie d'équipe, ou rejoins-en une avec le code donné par ton chef.</p>
+</div>
+{% endif %}
+{% endblock %}
